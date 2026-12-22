@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Liste partagée</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./config.js"></script>
+  <script defer src="https://accounts.google.com/gsi/client"></script>
+  <script defer src="https://apis.google.com/js/api.js"></script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">GOOGLE DRIVE</p>
+      <h1>Liste partagée</h1>
+      <p>Une liste de tâches commune, enregistrée dans Google Sheets.</p>
+    </header>
+
+    <p id="status" role="status">Chargement de la connexion Google…</p>
+    <p id="error" role="alert" hidden></p>
+    <p id="notice">Les droits définis dans Google Sheets déterminent qui peut modifier la liste. Si le fichier est ouvert à toute personne ayant le lien, n’y ajoutez pas de données sensibles.</p>
+    <noscript>Activez JavaScript pour utiliser cette liste.</noscript>
+
+    <label for="list-url">Lien du fichier Google Sheets</label>
+    <form id="open-list">
+      <input id="list-url" type="url" required placeholder="https://docs.google.com/spreadsheets/d/…" spellcheck="false">
+      <button id="connect" type="submit" disabled>Ouvrir la liste</button>
+    </form>
+    <a id="shared-drive" target="_blank" rel="noopener noreferrer" hidden>Ouvrir le fichier partagé dans Google Drive</a>
+
+    <fieldset id="actions" hidden>
+      <legend class="sr-only">Actions sur la liste</legend>
+      <div class="toolbar">
+        <button id="pick" type="button" hidden>Autoriser ce fichier dans Google Drive</button>
+      </div>
+      <section id="workspace" aria-labelledby="heading" hidden>
+        <h2 id="heading">Tâches</h2>
+        <form id="add">
+          <label for="title" class="sr-only">Nouvelle tâche</label>
+          <input id="title" placeholder="Nouvelle tâche" required maxlength="200">
+          <button type="submit">Ajouter</button>
+        </form>
+        <p id="empty">Aucune tâche pour le moment.</p>
+        <ul id="tasks"></ul>
+        <div class="toolbar">
+          <button id="refresh" type="button">Actualiser</button>
+          <button id="trash" type="button" class="danger" hidden>Mettre la liste à la corbeille</button>
+        </div>
+        <p><a id="drive-link" target="_blank" rel="noopener noreferrer">Voir le fichier Google Sheets</a></p>
+        <label for="share-url">Lien vers la liste</label>
+        <div class="toolbar">
+          <input id="share-url" type="url" readonly>
+          <button id="copy" type="button">Copier</button>
+        </div>
+      </section>
+      <button id="disconnect" type="button">Se déconnecter du site</button>
+    </fieldset>
+  </main>
+</body>
+</html>
