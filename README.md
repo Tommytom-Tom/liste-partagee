@@ -5,11 +5,11 @@ Application statique en français pour créer et gérer des listes de tâches da
 ## Configuration et déploiement
 
 1. Dans un [projet Google Cloud](https://console.cloud.google.com/), activez **Google Drive API**.
-2. Configurez l’écran de consentement OAuth et ajoutez `donneesdiversesdata@gmail.com` aux utilisateurs de test. Créez un client OAuth de type **Application Web** et ajoutez l’origine du site dans les origines JavaScript autorisées (par exemple `https://leolhommeutopios.github.io`, sans chemin). Aucun secret client ni URI de redirection n’est nécessaire.
+2. Configurez l’écran de consentement OAuth et ajoutez `donneesdiversesdata@gmail.com` aux utilisateurs de test. Créez un client OAuth de type **Application Web** et ajoutez l’origine du site dans les origines JavaScript autorisées (par exemple `https://tommytom-tom.github.io`, sans chemin). Aucun secret client ni URI de redirection n’est nécessaire.
 3. Dans **Settings → Secrets and variables → Actions → Variables**, ajoutez `GOOGLE_CLIENT_ID` avec l’identifiant du client OAuth. Cette valeur est publique dans le navigateur ; ne configurez pas de mot de passe Google ni de secret OAuth côté site.
 4. Dans **Settings → Pages**, choisissez **GitHub Actions** comme source. Le workflow **Déployer Liste partagée** publie l’application à la racine du site Pages du dépôt.
 
-Pour un essai local, renseignez `config.js` sans committer votre configuration personnelle, ajoutez `http://localhost:8000` aux origines OAuth, puis lancez `python3 -m http.server 8000 --bind 127.0.0.1` dans ce dossier. Ouvrez <http://localhost:8000>.
+Pour un essai local, ajoutez `http://localhost:8000` aux origines OAuth, puis lancez `python3 -m http.server 8000 --bind 127.0.0.1` dans ce dossier. Ouvrez <http://localhost:8000>. Le fichier `config.js` contient l’identifiant public utilisé localement et lors d’une publication directe des fichiers ; le workflow GitHub Actions génère sa propre configuration à partir de `GOOGLE_CLIENT_ID`.
 
 ## Utilisation
 
