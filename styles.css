@@ -50,6 +50,5 @@ button:disabled { opacity: .65; cursor: default; }
 a { color: #145a55; }
 #notice { background: #edf5f5; }
 #notice, #error { padding: .75rem; border-radius: .45rem; }
-#shared-drive { display: block; margin-top: .75rem; }
 :focus-visible { outline: 3px solid #b45117; outline-offset: 3px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

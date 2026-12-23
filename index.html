@@ -4,38 +4,43 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>Liste partagée</title>
+  <title>Mes listes</title>
   <link rel="stylesheet" href="./styles.css">
   <script defer src="./config.js"></script>
   <script defer src="https://accounts.google.com/gsi/client"></script>
-  <script defer src="https://apis.google.com/js/api.js"></script>
   <script type="module" src="./app.js"></script>
 </head>
 <body>
   <main>
     <header>
       <p class="eyebrow">GOOGLE DRIVE</p>
-      <h1>Liste partagée</h1>
-      <p>Une liste de tâches commune, enregistrée dans Google Sheets.</p>
+      <h1>Mes listes</h1>
+      <p>Créez et gérez vos listes de tâches sous forme de fichiers JSON dans Google Drive.</p>
     </header>
 
     <p id="status" role="status">Chargement de la connexion Google…</p>
     <p id="error" role="alert" hidden></p>
-    <p id="notice">Les droits définis dans Google Sheets déterminent qui peut modifier la liste. Si le fichier est ouvert à toute personne ayant le lien, n’y ajoutez pas de données sensibles.</p>
-    <noscript>Activez JavaScript pour utiliser cette liste.</noscript>
+    <p id="notice">Connectez-vous avec donneesdiversesdata@gmail.com. Le site utilise la connexion Google officielle et ne demande jamais votre mot de passe.</p>
+    <noscript>Activez JavaScript pour utiliser cette application.</noscript>
 
-    <label for="list-url">Lien du fichier Google Sheets</label>
-    <form id="open-list">
-      <input id="list-url" type="url" required placeholder="https://docs.google.com/spreadsheets/d/…" spellcheck="false">
-      <button id="connect" type="submit" disabled>Ouvrir la liste</button>
-    </form>
-    <a id="shared-drive" target="_blank" rel="noopener noreferrer" hidden>Ouvrir le fichier partagé dans Google Drive</a>
+    <button id="connect" type="button" disabled>Se connecter avec Google</button>
 
     <fieldset id="actions" hidden>
-      <legend class="sr-only">Actions sur la liste</legend>
-      <div class="toolbar">
-        <button id="pick" type="button" hidden>Autoriser ce fichier dans Google Drive</button>
-      </div>
+      <legend class="sr-only">Gestion des listes</legend>
+      <p id="account"></p>
+      <section id="list-manager">
+        <h2>Mes listes</h2>
+        <form id="create-list">
+          <label for="list-name" class="sr-only">Nom de la nouvelle liste</label>
+          <input id="list-name" placeholder="Nom de la nouvelle liste" required maxlength="200">
+          <button type="submit">Créer une liste</button>
+        </form>
+        <div class="toolbar">
+          <button id="reload-lists" type="button">Actualiser mes listes</button>
+        </div>
+        <p id="lists-empty">Aucune liste pour le moment.</p>
+        <ul id="lists"></ul>
+      </section>
       <section id="workspace" aria-labelledby="heading" hidden>
         <h2 id="heading">Tâches</h2>
         <form id="add">
@@ -46,15 +51,10 @@
         <p id="empty">Aucune tâche pour le moment.</p>
         <ul id="tasks"></ul>
         <div class="toolbar">
-          <button id="refresh" type="button">Actualiser</button>
-          <button id="trash" type="button" class="danger" hidden>Mettre la liste à la corbeille</button>
+          <button id="refresh" type="button">Actualiser les tâches</button>
+          <button id="back-to-lists" type="button">Retour à mes listes</button>
         </div>
-        <p><a id="drive-link" target="_blank" rel="noopener noreferrer">Voir le fichier Google Sheets</a></p>
-        <label for="share-url">Lien vers la liste</label>
-        <div class="toolbar">
-          <input id="share-url" type="url" readonly>
-          <button id="copy" type="button">Copier</button>
-        </div>
+        <p><a id="drive-link" target="_blank" rel="noopener noreferrer">Ouvrir le fichier JSON dans Google Drive</a></p>
       </section>
       <button id="disconnect" type="button">Se déconnecter du site</button>
     </fieldset>

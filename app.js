@@ -1,19 +1,16 @@
-import { GoogleStore, SHEET_MIME, driveLink, isIdentifier, parseListUrl } from "./google-drive.js";
+import { GoogleStore, listName } from "./google-drive.js";
 
-const SCOPE = "https://www.googleapis.com/auth/drive.file";
+const OWNER_EMAIL = "donneesdiversesdata@gmail.com";
+const SCOPES = [
+  "https://www.googleapis.com/auth/drive.file",
+  "https://www.googleapis.com/auth/userinfo.email",
+];
 const $ = (id) => document.getElementById(id);
 const config = window.todoConfig;
-const page = new URL(location.href);
-const sharedId = page.searchParams.get("liste");
-const sharedKey = page.searchParams.get("cle");
-let shared = isIdentifier(sharedId)
-  ? { id: sharedId, resourceKey: isIdentifier(sharedKey) ? sharedKey : undefined }
-  : null;
 let tokenClient;
 let store;
 let file;
 let busy = false;
-let chooserReady = false;
 
 function status(message) {
   $("status").textContent = message;
@@ -27,39 +24,31 @@ function showError(message) {
 function setBusy(value) {
   busy = value;
   $("actions").disabled = value;
-  $("list-url").disabled = value;
-  $("connect").disabled = value || !tokenClient || !chooserReady;
-}
-
-function showShareFallback(needed = false) {
-  $("shared-drive").hidden = !needed;
-  $("pick").hidden = !needed;
-  if (needed) $("shared-drive").href = driveLink(shared);
+  $("connect").disabled = value || !tokenClient;
 }
 
 function showFile(next) {
   file = next;
+  $("list-manager").hidden = Boolean(file);
   $("workspace").hidden = !file;
-  showShareFallback();
   render([]);
   if (!file) return;
 
-  const { ownedByMe, capabilities = {} } = file;
-  $("heading").textContent = file.name;
-  $("add").hidden = !capabilities.canEdit;
-  $("trash").hidden = !(ownedByMe && capabilities.canTrash);
-  $("drive-link").href = driveLink(file);
-  const shareUrl = new URL(location.pathname, location.origin);
-  shareUrl.searchParams.set("liste", file.id);
-  if (file.resourceKey) shareUrl.searchParams.set("cle", file.resourceKey);
-  $("share-url").value = shareUrl;
+  $("heading").textContent = listName(file);
+  $("add").hidden = !file.capabilities?.canEdit;
+  $("drive-link").href = `https://drive.google.com/file/d/${encodeURIComponent(file.id)}/view`;
 }
 
 function reset() {
   store = undefined;
+  file = undefined;
   showFile(null);
-  $("title").value = "";
+  $("account").textContent = "";
+  $("lists").replaceChildren();
+  $("lists-empty").hidden = false;
   $("actions").hidden = true;
+  $("connect").hidden = false;
+  $("title").value = "";
 }
 
 async function run(action) {
@@ -89,7 +78,7 @@ function button(text, onClick, className = "") {
 }
 
 function render(tasks) {
-  const canEdit = file?.capabilities?.canEdit;
+  const canEdit = file?.ownedByMe && file?.capabilities?.canEdit;
   $("empty").hidden = tasks.length > 0;
   $("tasks").replaceChildren(...tasks.map((task) => {
     const item = document.createElement("li");
@@ -126,17 +115,56 @@ function render(tasks) {
   }));
 }
 
-async function refresh(message) {
-  render(await store.rows(file));
-  status(message ?? (file.capabilities?.canEdit ? "Liste chargée." : "Liste ouverte en lecture seule."));
+function renderLists(lists) {
+  $("lists-empty").hidden = lists.length > 0;
+  $("lists").replaceChildren(...lists.map((list) => {
+    const item = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = listName(list);
+    item.append(
+      name,
+      button("Ouvrir", () => run(() => openFile(list))),
+      button("Renommer", () => {
+        const currentName = listName(list);
+        const next = window.prompt("Nouveau nom de la liste (200 caractères maximum) :", currentName)?.trim();
+        if (!next || next === currentName) return;
+        if (next.length > 200) return showError("Le nom ne doit pas dépasser 200 caractères.");
+        run(async () => {
+          await store.rename(list, next);
+          await refreshLists();
+          status("Liste renommée.");
+        });
+      }),
+      button("Supprimer", () => {
+        if (!window.confirm(`Mettre la liste « ${listName(list)} » à la corbeille ?`)) return;
+        run(async () => {
+          await store.trash(list);
+          await refreshLists();
+          status("Liste mise à la corbeille de Google Drive.");
+        });
+      }, "danger"),
+    );
+    return item;
+  }));
 }
 
-async function openFile(candidate, message) {
+async function refreshLists() {
+  const lists = await store.lists();
+  renderLists(lists.filter((list) => list.ownedByMe));
+}
+
+async function refresh(message) {
+  render(await store.rows(file));
+  status(message ?? "Liste chargée.");
+}
+
+async function openFile(candidate) {
   const next = await store.open(candidate);
   const tasks = await store.rows(next);
+  file = next;
   showFile(next);
   render(tasks);
-  status(message ?? (next.capabilities?.canEdit ? "Liste chargée." : "Liste ouverte en lecture seule."));
+  status("Liste chargée.");
 }
 
 async function refreshAfterSave(message) {
@@ -155,55 +183,44 @@ async function changeTask(id, change, value) {
   await refreshAfterSave(change === "remove" ? "Tâche supprimée." : "Tâche modifiée.");
 }
 
-function pickFile() {
-  return new Promise((resolve) => {
-    const picker = window.google.picker;
-    const view = new picker.DocsView(picker.ViewId.SPREADSHEETS)
-      .setMimeTypes(SHEET_MIME)
-      .setMode(picker.DocsViewMode.LIST)
-      .setFileIds(shared.id);
-    const dialog = new picker.PickerBuilder()
-      .addView(view)
-      .setAppId(config.projectNumber)
-      .setOAuthToken(store.token)
-      .setDeveloperKey(config.apiKey)
-      .setOrigin(location.origin)
-      .setLocale("fr")
-      .setCallback((data) => {
-        if (data.action === picker.Action.CANCEL) resolve(null);
-        if (data.action === picker.Action.PICKED) resolve(data.docs?.[0]);
-      })
-      .build();
-    dialog.setVisible(true);
-  });
-}
-
-$("pick").addEventListener("click", () => run(async () => {
-  const selected = await pickFile();
-  if (!selected) return;
-  if (selected.id !== shared.id) {
-    throw new Error("Le fichier sélectionné ne correspond pas à la liste attendue.");
+$("connect").addEventListener("click", () => {
+  if (busy || !tokenClient) return;
+  setBusy(true);
+  showError("");
+  status("En attente de l’autorisation Google…");
+  try {
+    tokenClient.requestAccessToken({ prompt: "select_account" });
+  } catch {
+    setBusy(false);
+    status("Connexion Google requise.");
+    showError("Impossible d’ouvrir la fenêtre Google. Vérifiez que les pop-up sont autorisés.");
   }
-  const key = isIdentifier(selected.resourceKey) ? selected.resourceKey : shared.resourceKey;
-  await openFile({ id: selected.id, resourceKey: key });
-}));
+});
 
-$("trash").addEventListener("click", () => {
-  if (!window.confirm("Mettre le fichier entier à la corbeille ? Le lien ne fonctionnera plus.")) return;
+$("create-list").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = $("list-name").value.trim();
+  if (!name) return showError("Saisissez le nom de la liste.");
+  if (name.length > 200) return showError("Le nom ne doit pas dépasser 200 caractères.");
   run(async () => {
-    await store.trash(file);
-    shared = null;
-    $("list-url").value = "";
-    $("title").value = "";
-    if (page.searchParams.get("liste") === file.id) {
-      page.searchParams.delete("liste");
-      page.searchParams.delete("cle");
-      history.replaceState(null, "", page);
-    }
-    showFile(null);
-    status("Liste mise à la corbeille de Google Drive.");
+    const created = await store.create(name);
+    $("list-name").value = "";
+    await refreshLists();
+    await openFile(created);
+    status("Liste créée.");
   });
 });
+
+$("reload-lists").addEventListener("click", () => run(async () => {
+  await refreshLists();
+  status("Listes actualisées.");
+}));
+
+$("back-to-lists").addEventListener("click", () => run(async () => {
+  showFile(null);
+  await refreshLists();
+  status("Choisissez une liste ou créez-en une.");
+}));
 
 $("add").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -217,49 +234,11 @@ $("add").addEventListener("submit", (event) => {
 });
 
 $("refresh").addEventListener("click", () => run(() => openFile(file)));
-$("copy").addEventListener("click", () => run(async () => {
-  try {
-    await navigator.clipboard.writeText($("share-url").value);
-    status("Lien copié.");
-  } catch {
-    // La sélection doit être faite après la réactivation du champ.
-    setBusy(false);
-    $("share-url").select();
-    status("Lien sélectionné. Copiez-le avec Ctrl+C ou ⌘C.");
-  }
-}));
 
 $("disconnect").addEventListener("click", () => {
   reset();
   showError("");
   status("Vous êtes déconnecté du site.");
-});
-
-$("open-list").addEventListener("submit", (event) => {
-  event.preventDefault();
-  if (busy || !tokenClient || !chooserReady) return;
-  let candidate;
-  try {
-    candidate = parseListUrl($("list-url").value);
-  } catch (error) {
-    showError(error.message);
-    $("list-url").focus();
-    return;
-  }
-  if (candidate.id !== shared?.id) $("title").value = "";
-  shared = candidate;
-  if (store) {
-    run(openRequestedList);
-    return;
-  }
-  setBusy(true);
-  showError("");
-  status("En attente de l’autorisation Google…");
-  try {
-    tokenClient.requestAccessToken({ prompt: "select_account" });
-  } catch {
-    connectionError("Impossible d’ouvrir la fenêtre Google. Vérifiez que les pop-up sont autorisés.");
-  }
 });
 
 function connectionError(message) {
@@ -268,67 +247,49 @@ function connectionError(message) {
   showError(message);
 }
 
-async function openRequestedList() {
-  showFile(null);
-  status("Ouverture de la liste…");
-  try {
-    await openFile(shared);
-  } catch (error) {
-    if (![403, 404].includes(error.status)) {
-      status("La liste n’a pas pu être ouverte.");
-      throw error;
-    }
-    showShareFallback(true);
-    status("Autorisez ce fichier dans Google Drive. S’il n’apparaît pas dans le sélecteur, ouvrez d’abord le lien ci-dessous avec le même compte et vérifiez vos droits.");
-  }
-}
-
 async function authorized(response) {
   if (response.error || !response.access_token ||
-      !window.google.accounts.oauth2.hasGrantedAllScopes(response, SCOPE)) {
-    connectionError("L’accès aux fichiers utilisés par le site n’a pas été autorisé.");
+      !window.google.accounts.oauth2.hasGrantedAllScopes(response, ...SCOPES)) {
+    connectionError("L’accès à Google Drive et à l’adresse du compte n’a pas été autorisé.");
     return;
   }
   setBusy(false);
   await run(async () => {
-    store = new GoogleStore(response.access_token);
+    const candidate = new GoogleStore(response.access_token);
+    const account = await candidate.account();
+    if (account.email?.toLowerCase() !== OWNER_EMAIL || account.email_verified !== true) {
+      reset();
+      throw new Error(`Connectez-vous avec le compte Google ${OWNER_EMAIL}.`);
+    }
+    store = candidate;
+    $("account").textContent = `Connecté en tant que ${OWNER_EMAIL}`;
     $("actions").hidden = false;
-    await openRequestedList();
+    $("connect").hidden = true;
+    await refreshLists();
+    status("Choisissez une liste ou créez-en une.");
   });
 }
 
 function initialize() {
-  if (shared) {
-    $("list-url").value = driveLink(shared);
-  } else if (sharedId !== null) {
-    showError("Le lien de partage est invalide.");
-  }
-  if (!config?.clientId || !config.apiKey || !/^\d+$/.test(config.projectNumber)) {
+  if (!config?.clientId) {
     status("Configuration Google manquante. Consultez le README pour activer la connexion.");
     return;
   }
-  if (!window.google?.accounts?.oauth2 || !window.gapi) {
-    status("Les services Google n’ont pas pu être chargés. Vérifiez votre connexion ou votre bloqueur, puis rechargez la page.");
+  if (!window.google?.accounts?.oauth2) {
+    status("Le service Google n’a pas pu être chargé. Vérifiez votre connexion ou votre bloqueur, puis rechargez la page.");
     return;
   }
   try {
     tokenClient = window.google.accounts.oauth2.initTokenClient({
       client_id: config.clientId,
-      scope: SCOPE,
+      scope: SCOPES.join(" "),
       include_granted_scopes: false,
+      login_hint: OWNER_EMAIL,
       callback: authorized,
       error_callback: () => connectionError("La fenêtre Google a été fermée ou bloquée. Réessayez."),
     });
-    window.gapi.load("picker", {
-      callback: () => {
-        chooserReady = true;
-        setBusy(false);
-        status(shared ? "Ouvrez la liste et connectez-vous avec Google." : "Collez le lien d’une liste Google Sheets existante.");
-      },
-      onerror: () => status("Le sélecteur Google Drive n’a pas pu être chargé. Rechargez la page."),
-      timeout: 10000,
-      ontimeout: () => status("Le sélecteur Google Drive ne répond pas. Rechargez la page."),
-    });
+    $("connect").disabled = false;
+    status(`Connectez-vous avec ${OWNER_EMAIL} pour gérer vos listes.`);
   } catch {
     status("Impossible d’initialiser la connexion Google. Vérifiez la configuration du site.");
   }
