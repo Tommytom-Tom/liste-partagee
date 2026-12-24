@@ -16,8 +16,10 @@ Pour un essai local, ajoutez `http://localhost:8000` aux origines OAuth, puis la
 1. Cliquez sur **Se connecter avec Google** et choisissez `donneesdiversesdata@gmail.com`. Le compte est vérifié après la connexion ; les autres comptes ne peuvent pas accéder à l’application.
 2. Créez une liste en saisissant son nom. Cliquez sur son nom pour l’ouvrir ou utilisez son menu **⋯** pour la renommer ou la mettre à la corbeille.
 3. Cochez une tâche en cliquant sur sa case ou son libellé. Après enregistrement, elle rejoint la section repliable **Terminées**. Le menu **⋯** permet de la renommer ou de la supprimer.
-4. Cliquez sur **Copier le lien** pour obtenir son adresse directe (`#/liste/<identifiant>`). Elle ouvre la liste après connexion avec le compte propriétaire. Le lien reste valable si la liste est renommée, mais ne rend pas la liste publique et ne change aucun droit Google Drive.
+4. Cliquez sur l’icône de chaîne (**Copier le lien**) pour obtenir son adresse directe (`#/liste/<identifiant>`). Elle ouvre la liste après connexion avec le compte propriétaire. Le lien reste valable si la liste est renommée, mais ne rend pas la liste publique et ne change aucun droit Google Drive.
+
+L’icône de dossier à droite du titre ouvre le fichier dans Google Drive, dans un nouvel onglet.
 
 Le format d’une liste est `{"version":1,"tasks":[{"id":"…","title":"…","done":false}]}`. Le fichier est lisible et modifiable directement depuis Google Drive ou tout éditeur JSON ; des données non conformes au format attendu ne pourront pas être ouvertes par l’application. Les listes sont privées dans le Drive du compte Google connecté. L’application ne lit et ne modifie que les fichiers qu’elle a créés. Aucun fichier existant n’est importé ni converti.
 
-Après un enregistrement, l’application affiche les tâches qu’elle vient d’envoyer à Drive. Utilisez **Actualiser les tâches** pour charger d’éventuelles modifications externes. Évitez de modifier la même liste simultanément dans plusieurs onglets ou éditeurs : chaque enregistrement remplace le fichier JSON entier.
+Après un enregistrement, l’application affiche les tâches qu’elle vient d’envoyer à Drive. Utilisez la flèche circulaire (**Actualiser**), en haut à droite, pour charger d’éventuelles modifications externes. Évitez de modifier la même liste simultanément dans plusieurs onglets ou éditeurs : chaque enregistrement remplace le fichier JSON entier.

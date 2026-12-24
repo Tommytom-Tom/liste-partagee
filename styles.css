@@ -27,7 +27,7 @@ main {
 h1, h2, h3 { margin: 0; line-height: 1.2; }
 h1 { font-size: clamp(1.5rem, 5vw, 2rem); }
 #heading { font-size: clamp(1.5rem, 6vw, 2.5rem); overflow-wrap: anywhere; }
-main:has(#workspace:not([hidden])) > header { display: none; }
+main:has(#actions:not([hidden])) > header { display: none; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 ul { margin: 0; padding: 0; list-style: none; }
 li { min-width: 0; border-top: 1px solid #e0eaeb; }
@@ -38,17 +38,21 @@ li { min-width: 0; border-top: 1px solid #e0eaeb; }
   align-items: center;
   gap: .5rem;
 }
-#list-manager {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: .75rem .5rem;
-}
-#lists, #lists-empty { grid-column: 1 / -1; }
 #lists > li, .task-row { display: flex; align-items: center; gap: .25rem .5rem; }
-.workspace-toolbar { justify-content: space-between; margin-block-end: 1rem; }
+.screen-toolbar { margin-block-end: 1rem; }
+.screen-toolbar-actions { margin-inline-start: auto; justify-content: flex-end; }
+#create-list { margin-block-end: .75rem; }
 #add { margin-block: 1rem; }
-.workspace-footer { margin-block-start: 1rem; }
+.workspace-heading { flex-wrap: nowrap; justify-content: space-between; }
+.workspace-heading > h1 { min-width: 0; }
+.drive-shortcut {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--target);
+  border-radius: .55rem;
+}
 .sign-out { margin-block-start: 1rem; }
 
 input, button, summary { font: inherit; }
@@ -86,6 +90,13 @@ button:disabled, input:disabled { opacity: .7; cursor: default; }
 }
 .secondary:not(.icon-button) { border-color: var(--line); }
 .secondary:hover, .icon-button:hover, .list-open:hover, summary:hover { background: var(--soft); }
+.secondary.toolbar-action {
+  min-width: var(--target);
+  color: var(--accent-dark);
+  background: var(--soft);
+  border-color: var(--accent);
+}
+.secondary.toolbar-action:hover { background: #dceceb; }
 .icon-button { min-width: var(--target); padding-inline: .5rem; }
 .list-open {
   flex: 1;
@@ -112,7 +123,7 @@ a { color: #145a55; text-underline-offset: .15em; }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.task-count { margin-block: .9rem .35rem; font-size: 1rem; }
+.task-count { margin-block-end: .5rem; font-size: 1rem; }
 .empty-state { margin: .25rem 0; color: var(--muted); }
 .task-row { flex-wrap: wrap; }
 .task-label {

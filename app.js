@@ -405,7 +405,6 @@ $("refresh").addEventListener("click", () => run(async () => {
 
 function resetCopyFeedback() {
   clearTimeout(copyTimer);
-  $("copy-link-text").textContent = "Copier le lien";
   $("copy-link-icon").setAttribute("href", "#icon-link");
   $("copy-list-link").classList.remove("copied");
 }
@@ -419,7 +418,6 @@ $("copy-list-link").addEventListener("click", async () => {
     await navigator.clipboard.writeText(link.href);
     if (file?.id === id) {
       clearTimeout(copyTimer);
-      $("copy-link-text").textContent = "Copié";
       $("copy-link-icon").setAttribute("href", "#icon-check");
       $("copy-list-link").classList.add("copied");
       status("Lien copié.");

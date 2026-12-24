@@ -20,6 +20,7 @@
     <symbol id="icon-edit" viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19l-5 1ZM14 6l4 4"/></symbol>
     <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></symbol>
     <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 19V5h6l2 2h10v12z"/></symbol>
   </svg>
   <main>
     <header>
@@ -38,24 +39,32 @@
     <fieldset id="actions" hidden>
       <legend class="sr-only">Gestion des listes</legend>
       <section id="list-manager" aria-labelledby="lists-heading">
-        <h2 id="lists-heading" class="sr-only" tabindex="-1">Vos listes</h2>
+        <div class="toolbar screen-toolbar">
+          <h1 id="lists-heading" tabindex="-1">Mes listes</h1>
+          <div class="toolbar screen-toolbar-actions">
+            <button id="reload-lists" class="secondary toolbar-action" type="button" aria-label="Actualiser mes listes" title="Actualiser mes listes"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"/></svg></button>
+          </div>
+        </div>
         <form id="create-list">
           <label for="list-name" class="sr-only">Nom de la nouvelle liste</label>
           <input id="list-name" placeholder="Nouvelle liste" required maxlength="200">
           <button type="submit">Créer</button>
         </form>
-        <div class="toolbar list-toolbar">
-          <button id="reload-lists" class="icon-button secondary" type="button" aria-label="Actualiser mes listes" title="Actualiser mes listes"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"/></svg></button>
-        </div>
         <p id="lists-empty" class="empty-state">Aucune liste. Créez-en une pour commencer.</p>
         <ul id="lists" role="list"></ul>
       </section>
       <section id="workspace" aria-labelledby="heading" hidden>
-        <div class="toolbar workspace-toolbar">
+        <div class="toolbar screen-toolbar">
           <button id="back-to-lists" class="secondary" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg>Mes listes</button>
-          <button id="copy-list-link" class="secondary copy-button" type="button"><svg class="icon" aria-hidden="true"><use id="copy-link-icon" href="#icon-link"/></svg><span id="copy-link-text">Copier le lien</span></button>
+          <div class="toolbar screen-toolbar-actions">
+            <button id="copy-list-link" class="secondary toolbar-action copy-button" type="button" aria-label="Copier le lien" title="Copier le lien"><svg class="icon" aria-hidden="true"><use id="copy-link-icon" href="#icon-link"/></svg></button>
+            <button id="refresh" class="secondary toolbar-action" type="button" aria-label="Actualiser les tâches" title="Actualiser les tâches"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"/></svg></button>
+          </div>
         </div>
-        <h1 id="heading" tabindex="-1">Tâches</h1>
+        <div class="toolbar workspace-heading">
+          <h1 id="heading" tabindex="-1">Tâches</h1>
+          <a id="drive-link" class="icon-button drive-shortcut" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir dans Google Drive (nouvel onglet)" title="Ouvrir dans Google Drive"><svg class="icon" aria-hidden="true"><use href="#icon-folder"/></svg></a>
+        </div>
         <form id="add">
           <label for="title" class="sr-only">Nouvelle tâche</label>
           <input id="title" placeholder="Nouvelle tâche" required maxlength="200">
@@ -68,10 +77,6 @@
           <summary id="completed-summary"><svg class="icon disclosure-icon" aria-hidden="true"><use href="#icon-chevron"/></svg><span id="completed-count">Terminées (0)</span></summary>
           <ul id="completed-tasks" role="list"></ul>
         </details>
-        <div class="toolbar workspace-footer">
-          <button id="refresh" class="icon-button secondary" type="button" aria-label="Actualiser les tâches" title="Actualiser les tâches"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"/></svg></button>
-          <a id="drive-link" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir dans Google Drive (nouvel onglet)">Ouvrir dans Drive</a>
-        </div>
       </section>
       <button id="disconnect" class="secondary sign-out" type="button">Se déconnecter</button>
     </fieldset>
