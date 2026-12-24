@@ -16,5 +16,8 @@ Pour un essai local, ajoutez `http://localhost:8000` aux origines OAuth, puis la
 1. Cliquez sur **Se connecter avec Google** et choisissez `donneesdiversesdata@gmail.com`. Le compte est vérifié après la connexion ; les autres comptes ne peuvent pas accéder à l’application.
 2. Créez une liste en saisissant son nom. L’application crée dans votre Drive un fichier `<nom>.json` qu’elle pourra ensuite rouvrir, renommer ou mettre à la corbeille.
 3. Dans une liste, ajoutez, renommez, cochez ou supprimez des tâches. Chaque changement est enregistré dans le fichier JSON.
+4. Cliquez sur **Copier le lien de la liste** pour obtenir son adresse directe (`#/liste/<identifiant>`). Elle ouvre la liste après connexion avec le compte propriétaire. Le lien reste valable si la liste est renommée, mais ne rend pas la liste publique et ne change aucun droit Google Drive.
 
 Le format d’une liste est `{"version":1,"tasks":[{"id":"…","title":"…","done":false}]}`. Le fichier est lisible et modifiable directement depuis Google Drive ou tout éditeur JSON ; des données non conformes au format attendu ne pourront pas être ouvertes par l’application. Les listes sont privées dans le Drive du compte Google connecté. L’application ne lit et ne modifie que les fichiers qu’elle a créés. Aucun fichier existant n’est importé ni converti.
+
+Après un enregistrement, l’application affiche les tâches qu’elle vient d’envoyer à Drive. Utilisez **Actualiser les tâches** pour charger d’éventuelles modifications externes. Évitez de modifier la même liste simultanément dans plusieurs onglets ou éditeurs : chaque enregistrement remplace le fichier JSON entier.

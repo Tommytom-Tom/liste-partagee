@@ -1,6 +1,7 @@
-import { GoogleStore, listName } from "./google-drive.js";
+import { GoogleStore, isIdentifier, listName } from "./google-drive.js";
 
 const OWNER_EMAIL = "donneesdiversesdata@gmail.com";
+const LIST_ROUTE = "#/liste/";
 const SCOPES = [
   "https://www.googleapis.com/auth/drive.file",
   "https://www.googleapis.com/auth/userinfo.email",
@@ -11,6 +12,7 @@ let tokenClient;
 let store;
 let file;
 let busy = false;
+let routePending = false;
 
 function status(message) {
   $("status").textContent = message;
@@ -27,11 +29,12 @@ function setBusy(value) {
   $("connect").disabled = value || !tokenClient;
 }
 
-function showFile(next) {
+function showFile(next, tasks = []) {
+  if (file?.id !== next?.id) $("title").value = "";
   file = next;
   $("list-manager").hidden = Boolean(file);
   $("workspace").hidden = !file;
-  render([]);
+  render(tasks);
   if (!file) return;
 
   $("heading").textContent = listName(file);
@@ -41,13 +44,12 @@ function showFile(next) {
 
 function reset() {
   store = undefined;
-  file = undefined;
   showFile(null);
   $("account").textContent = "";
-  $("lists").replaceChildren();
-  $("lists-empty").hidden = false;
+  renderLists([]);
   $("actions").hidden = true;
   $("connect").hidden = false;
+  $("list-name").value = "";
   $("title").value = "";
 }
 
@@ -65,6 +67,57 @@ async function run(action) {
     showError(error.message);
   } finally {
     setBusy(false);
+    if (routePending) syncRoute();
+  }
+}
+
+function routeUrl(id) {
+  const url = new URL(window.location.href);
+  url.hash = id ? `${LIST_ROUTE}${id}` : "";
+  return url;
+}
+
+async function navigate(action) {
+  const hash = window.location.hash;
+  await action();
+  const target = routeUrl(file?.id);
+  if (window.location.hash === hash && target.hash !== hash) {
+    window.history.pushState(null, "", target);
+  }
+}
+
+function syncRoute() {
+  routePending = Boolean(store && busy);
+  if (store && !busy) run(loadRoute);
+}
+
+async function loadRoute() {
+  const hash = window.location.hash;
+  if (!hash) {
+    showFile(null);
+    await openListManager();
+    return;
+  }
+
+  try {
+    const id = hash.slice(LIST_ROUTE.length);
+    if (!hash.startsWith(LIST_ROUTE) || !isIdentifier(id)) {
+      throw new Error("Ce lien de liste est invalide.");
+    }
+    if (file?.id !== id) await openFile(id);
+  } catch (error) {
+    if (error.status === 401) throw error;
+    if (window.location.hash !== hash) return;
+    window.history.replaceState(null, "", routeUrl());
+    showFile(null);
+    try {
+      await openListManager();
+    } catch (fallbackError) {
+      if (fallbackError.status === 401) throw fallbackError;
+      status("Actualisez vos listes pour réessayer.");
+      throw new Error(`${error.message} ${fallbackError.message}`, { cause: fallbackError });
+    }
+    throw error;
   }
 }
 
@@ -77,10 +130,21 @@ function button(text, onClick, className = "") {
   return item;
 }
 
+function promptName(type, current) {
+  const next = window.prompt(`Nouveau nom ${type} (200 caractères maximum) :`, current)?.trim();
+  return next && next !== current ? next : null;
+}
+
+function renderItems(id, entries, createItem) {
+  const items = document.createDocumentFragment();
+  for (const entry of entries) items.append(createItem(entry));
+  $(id).replaceChildren(items);
+}
+
 function render(tasks) {
   const canEdit = file?.ownedByMe && file?.capabilities?.canEdit;
   $("empty").hidden = tasks.length > 0;
-  $("tasks").replaceChildren(...tasks.map((task) => {
+  renderItems("tasks", tasks, (task) => {
     const item = document.createElement("li");
     const checkbox = document.createElement("input");
     const title = document.createElement("span");
@@ -99,10 +163,8 @@ function render(tasks) {
     if (canEdit) {
       item.append(
         button("Renommer", () => {
-          const next = window.prompt("Nouveau nom de la tâche (200 caractères maximum) :", task.title)?.trim();
-          if (!next || next === task.title) return;
-          if (next.length > 200) return showError("Le nom ne doit pas dépasser 200 caractères.");
-          run(() => changeTask(task.id, "title", next));
+          const next = promptName("de la tâche", task.title);
+          if (next) run(() => changeTask(task.id, "title", next));
         }),
         button("Supprimer", () => {
           if (window.confirm(`Supprimer la tâche « ${task.title} » ?`)) {
@@ -112,75 +174,72 @@ function render(tasks) {
       );
     }
     return item;
-  }));
+  });
 }
 
 function renderLists(lists) {
   $("lists-empty").hidden = lists.length > 0;
-  $("lists").replaceChildren(...lists.map((list) => {
+  renderItems("lists", lists, (list) => {
     const item = document.createElement("li");
     const name = document.createElement("span");
     name.textContent = listName(list);
-    item.append(
-      name,
-      button("Ouvrir", () => run(() => openFile(list))),
-      button("Renommer", () => {
-        const currentName = listName(list);
-        const next = window.prompt("Nouveau nom de la liste (200 caractères maximum) :", currentName)?.trim();
-        if (!next || next === currentName) return;
-        if (next.length > 200) return showError("Le nom ne doit pas dépasser 200 caractères.");
-        run(async () => {
-          await store.rename(list, next);
-          await refreshLists();
-          status("Liste renommée.");
-        });
-      }),
-      button("Supprimer", () => {
+    item.append(name, button("Ouvrir", () => run(() => navigate(() => openFile(list.id)))));
+    if (list.capabilities?.canRename) {
+      item.append(button("Renommer", () => {
+        const next = promptName("de la liste", listName(list));
+        if (next) {
+          run(async () => {
+            await store.rename(list, next);
+            await refreshListsAfterSave("Liste renommée.");
+          });
+        }
+      }));
+    }
+    if (list.capabilities?.canTrash) {
+      item.append(button("Supprimer", () => {
         if (!window.confirm(`Mettre la liste « ${listName(list)} » à la corbeille ?`)) return;
         run(async () => {
           await store.trash(list);
-          await refreshLists();
-          status("Liste mise à la corbeille de Google Drive.");
+          await refreshListsAfterSave("Liste mise à la corbeille de Google Drive.");
         });
-      }, "danger"),
-    );
+      }, "danger"));
+    }
     return item;
-  }));
+  });
 }
 
 async function refreshLists() {
-  const lists = await store.lists();
-  renderLists(lists.filter((list) => list.ownedByMe));
+  renderLists(await store.lists());
 }
 
-async function refresh(message) {
-  render(await store.rows(file));
-  status(message ?? "Liste chargée.");
+async function openListManager() {
+  await refreshLists();
+  if (file) showFile(null);
+  status("Choisissez une liste ou créez-en une.");
 }
 
-async function openFile(candidate) {
-  const next = await store.open(candidate);
+async function openFile(id) {
+  const next = await store.open(id);
   const tasks = await store.rows(next);
-  file = next;
-  showFile(next);
-  render(tasks);
+  showFile(next, tasks);
   status("Liste chargée.");
 }
 
-async function refreshAfterSave(message) {
-  status(`${message} Actualisation…`);
+async function refreshListsAfterSave(message) {
+  status(message);
   try {
-    await refresh(message);
+    await refreshLists();
   } catch (error) {
-    throw Object.assign(new Error(`${message} L’affichage n’a pas pu être actualisé. ${error.message}`), {
-      status: error.status,
-    });
+    throw Object.assign(
+      new Error(`${message} L’affichage des listes n’a pas pu être actualisé. ${error.message}`, { cause: error }),
+      { status: error.status },
+    );
   }
 }
 
 async function changeTask(id, change, value) {
-  await store.update(file, id, change, value);
-  await refreshAfterSave(change === "remove" ? "Tâche supprimée." : "Tâche modifiée.");
+  render(await store.update(file, id, change, value));
+  status(change === "remove" ? "Tâche supprimée." : "Tâche modifiée.");
 }
 
 $("connect").addEventListener("click", () => {
@@ -199,16 +258,12 @@ $("connect").addEventListener("click", () => {
 
 $("create-list").addEventListener("submit", (event) => {
   event.preventDefault();
-  const name = $("list-name").value.trim();
-  if (!name) return showError("Saisissez le nom de la liste.");
-  if (name.length > 200) return showError("Le nom ne doit pas dépasser 200 caractères.");
-  run(async () => {
-    const created = await store.create(name);
+  run(() => navigate(async () => {
+    const created = await store.create($("list-name").value);
     $("list-name").value = "";
-    await refreshLists();
-    await openFile(created);
+    showFile(created);
     status("Liste créée.");
-  });
+  }));
 });
 
 $("reload-lists").addEventListener("click", () => run(async () => {
@@ -216,24 +271,36 @@ $("reload-lists").addEventListener("click", () => run(async () => {
   status("Listes actualisées.");
 }));
 
-$("back-to-lists").addEventListener("click", () => run(async () => {
-  showFile(null);
-  await refreshLists();
-  status("Choisissez une liste ou créez-en une.");
-}));
+$("back-to-lists").addEventListener("click", () => run(() => navigate(openListManager)));
 
 $("add").addEventListener("submit", (event) => {
   event.preventDefault();
-  const title = $("title").value.trim();
-  if (!title) return showError("Saisissez le nom de la tâche.");
   run(async () => {
-    await store.add(file, title);
+    const tasks = await store.add(file, $("title").value);
     $("title").value = "";
-    await refreshAfterSave("Tâche ajoutée.");
-  }).then(() => $("title").focus());
+    render(tasks);
+    status("Tâche ajoutée.");
+  }).then(() => {
+    if (file?.capabilities?.canEdit) $("title").focus();
+  });
 });
 
-$("refresh").addEventListener("click", () => run(() => openFile(file)));
+$("refresh").addEventListener("click", () => run(() => openFile(file.id)));
+
+$("copy-list-link").addEventListener("click", async () => {
+  const id = file?.id;
+  if (!id) return;
+  const link = routeUrl(id);
+  link.search = "";
+  try {
+    await navigator.clipboard.writeText(link.href);
+    if (file?.id === id) status("Lien de la liste copié.");
+  } catch {
+    if (file?.id === id) {
+      window.prompt("Copiez ce lien pour rouvrir cette liste après connexion :", link.href);
+    }
+  }
+});
 
 $("disconnect").addEventListener("click", () => {
   reset();
@@ -259,14 +326,16 @@ async function authorized(response) {
     const account = await candidate.account();
     if (account.email?.toLowerCase() !== OWNER_EMAIL || account.email_verified !== true) {
       reset();
+      status("Connexion Google requise.");
       throw new Error(`Connectez-vous avec le compte Google ${OWNER_EMAIL}.`);
     }
     store = candidate;
     $("account").textContent = `Connecté en tant que ${OWNER_EMAIL}`;
     $("actions").hidden = false;
     $("connect").hidden = true;
-    await refreshLists();
-    status("Choisissez une liste ou créez-en une.");
+    status("Chargement…");
+    routePending = false;
+    await loadRoute();
   });
 }
 
@@ -296,3 +365,4 @@ function initialize() {
 }
 
 window.addEventListener("load", initialize, { once: true });
+window.addEventListener("hashchange", syncRoute);

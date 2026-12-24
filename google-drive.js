@@ -1,7 +1,7 @@
 const DRIVE = "https://www.googleapis.com/drive/v3";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3";
-export const JSON_MIME = "application/json";
-const FIELDS = "id,name,mimeType,appProperties,trashed,ownedByMe,capabilities(canEdit)";
+const JSON_MIME = "application/json";
+const FIELDS = "id,name,mimeType,appProperties,trashed,ownedByMe,capabilities(canEdit,canRename,canTrash)";
 const LIST_VERSION = 1;
 export const isIdentifier = (value) => typeof value === "string" && /^[\w-]{1,200}$/.test(value);
 
@@ -12,9 +12,29 @@ function url(base, path = "", params = {}) {
 }
 
 function assertAppList(file) {
-  if (!file?.ownedByMe || file.appProperties?.sharedTodo !== "v1" || file.mimeType !== JSON_MIME) {
+  if (!file?.ownedByMe || file.trashed || file.appProperties?.sharedTodo !== "v1" || file.mimeType !== JSON_MIME) {
     throw new Error("Seul le propriétaire peut utiliser cette liste dans l’application.");
   }
+}
+
+function filePath(id) {
+  if (!isIdentifier(id)) throw new Error("Identifiant de liste Google Drive invalide.");
+  return `/files/${id}`;
+}
+
+function assertCapability(file, capability) {
+  assertAppList(file);
+  if (!file.capabilities?.[capability]) {
+    throw new Error("Vous n’avez pas les droits nécessaires pour modifier cette liste.");
+  }
+}
+
+function normalizeTitle(value, label) {
+  const title = typeof value === "string" ? value.trim() : "";
+  if (!title || title.length > 200) {
+    throw new Error(`Le nom de ${label} doit contenir entre 1 et 200 caractères.`);
+  }
+  return title;
 }
 
 function validateList(data) {
@@ -34,7 +54,8 @@ function validateList(data) {
 }
 
 function fileName(name) {
-  return `${name.trim().replace(/\.json$/i, "")}.json`;
+  const base = typeof name === "string" ? name.trim().replace(/\.json$/i, "") : "";
+  return `${normalizeTitle(base, "la liste")}.json`;
 }
 
 export function listName(file) {
@@ -56,7 +77,7 @@ export class GoogleStore {
     }
     let response;
     try {
-      response = await fetch(endpoint, { method, headers, body });
+      response = await fetch(endpoint, { method, headers, body, cache: "no-store" });
     } catch (cause) {
       throw new Error("Impossible de joindre Google. Vérifiez votre connexion, puis actualisez la liste.", { cause });
     }
@@ -81,7 +102,7 @@ export class GoogleStore {
     let pageToken;
     do {
       const params = {
-        q: `mimeType='${JSON_MIME}' and trashed=false and appProperties has { key='sharedTodo' and value='v1' }`,
+        q: `'me' in owners and mimeType='${JSON_MIME}' and trashed=false and appProperties has { key='sharedTodo' and value='v1' }`,
         fields: `nextPageToken,files(${FIELDS})`,
         orderBy: "name",
         pageSize: "100",
@@ -95,13 +116,8 @@ export class GoogleStore {
   }
 
   async create(name) {
-    const trimmed = name.trim();
-    const normalized = trimmed.replace(/\.json$/i, "");
-    if (!normalized || normalized.length > 200) {
-      throw new Error("Le nom de la liste doit contenir entre 1 et 200 caractères.");
-    }
     const metadata = {
-      name: fileName(trimmed),
+      name: fileName(name),
       mimeType: JSON_MIME,
       appProperties: { sharedTodo: "v1" },
     };
@@ -118,13 +134,14 @@ export class GoogleStore {
       uploadType: "multipart",
       fields: FIELDS,
     }), { method: "POST", body: multipart, contentType: `multipart/related; boundary=${boundary}` });
-    if (!isIdentifier(created.id)) throw new Error("Google a créé la liste sans fournir son identifiant.");
-    return this.open(created);
+    filePath(created?.id);
+    assertAppList(created);
+    return created;
   }
 
-  async open(file) {
-    const found = await this.request(url(DRIVE, `/files/${file.id}`, { fields: FIELDS }), { file });
-    if (found.trashed || found.appProperties?.sharedTodo !== "v1") {
+  async open(id) {
+    const found = await this.request(url(DRIVE, filePath(id), { fields: FIELDS }));
+    if (found?.trashed || found?.appProperties?.sharedTodo !== "v1") {
       throw new Error("Cette liste n’existe plus ou n’appartient pas à l’application.");
     }
     assertAppList(found);
@@ -132,61 +149,58 @@ export class GoogleStore {
   }
 
   rename(file, name) {
-    assertAppList(file);
-    const trimmed = name.trim();
-    const normalized = trimmed.replace(/\.json$/i, "");
-    if (!normalized || normalized.length > 200) {
-      throw new Error("Le nom de la liste doit contenir entre 1 et 200 caractères.");
-    }
-    return this.request(url(DRIVE, `/files/${file.id}`, { fields: FIELDS }), {
-      method: "PATCH", data: { name: fileName(trimmed) },
+    assertCapability(file, "canRename");
+    return this.request(url(DRIVE, filePath(file.id), { fields: FIELDS }), {
+      method: "PATCH", data: { name: fileName(name) },
     });
   }
 
   trash(file) {
-    assertAppList(file);
-    return this.request(url(DRIVE, `/files/${file.id}`, { fields: "id,trashed" }), {
+    assertCapability(file, "canTrash");
+    return this.request(url(DRIVE, filePath(file.id), { fields: "id,trashed" }), {
       method: "PATCH", data: { trashed: true },
     });
   }
 
-  async rows(file) {
+  async #readList(file) {
     assertAppList(file);
-    const data = validateList(await this.request(url(DRIVE, `/files/${file.id}`, { alt: "media" })));
-    return data.tasks.map((task) => ({ ...task }));
+    return validateList(await this.request(url(DRIVE, filePath(file.id), { alt: "media" })));
+  }
+
+  async rows(file) {
+    return (await this.#readList(file)).tasks;
   }
 
   async add(file, title) {
-    assertAppList(file);
-    if (typeof title !== "string" || !title.trim() || title.length > 200) {
-      throw new Error("Le nom de la tâche doit contenir entre 1 et 200 caractères.");
-    }
-    const data = validateList(await this.request(url(DRIVE, `/files/${file.id}`, { alt: "media" })));
-    data.tasks.push({ id: crypto.randomUUID(), title: title.trim(), done: false });
-    return this.save(file, data);
+    assertCapability(file, "canEdit");
+    const name = normalizeTitle(title, "la tâche");
+    const data = await this.#readList(file);
+    data.tasks.push({ id: crypto.randomUUID(), title: name, done: false });
+    return this.#save(file, data);
   }
 
   async update(file, id, change, value) {
-    assertAppList(file);
-    const data = validateList(await this.request(url(DRIVE, `/files/${file.id}`, { alt: "media" })));
-    const task = data.tasks.find((candidate) => candidate.id === id);
-    if (!task) throw new Error("Cette tâche a déjà été supprimée. Actualisez la liste.");
-    if (change === "title" && typeof value === "string" && value.trim() && value.length <= 200) {
-      task.title = value.trim();
+    assertCapability(file, "canEdit");
+    if (change === "title") value = normalizeTitle(value, "la tâche");
+    else if (change !== "remove" && !(change === "done" && typeof value === "boolean")) {
+      throw new Error("Modification de tâche invalide.");
     }
-    else if (change === "done" && typeof value === "boolean") task.done = value;
-    else if (change === "remove") data.tasks = data.tasks.filter((candidate) => candidate.id !== id);
-    else throw new Error("Modification de tâche invalide.");
-    return this.save(file, data);
+
+    const data = await this.#readList(file);
+    const index = data.tasks.findIndex((task) => task.id === id);
+    if (index === -1) throw new Error("Cette tâche a déjà été supprimée. Actualisez la liste.");
+    if (change === "remove") data.tasks.splice(index, 1);
+    else data.tasks[index][change] = value;
+    return this.#save(file, data);
   }
 
-  save(file, data) {
-    assertAppList(file);
+  async #save(file, data) {
     validateList(data);
-    return this.request(url(UPLOAD, `/files/${file.id}`, { uploadType: "media" }), {
+    await this.request(url(UPLOAD, filePath(file.id), { uploadType: "media", fields: "id" }), {
       method: "PATCH",
       contentType: JSON_MIME,
       body: JSON.stringify(data, null, 2),
     });
+    return data.tasks;
   }
 }
