@@ -11,53 +11,69 @@
   <script type="module" src="./app.js"></script>
 </head>
 <body>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M5 12h14"/></symbol>
+    <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6m2-11v5h-5"/></symbol>
+    <symbol id="icon-link" viewBox="0 0 24 24"><path d="m10 13 4-4m-5 7-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m0 8a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-1 1"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="icon-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19l-5 1ZM14 6l4 4"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></symbol>
+    <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  </svg>
   <main>
     <header>
-      <p class="eyebrow">GOOGLE DRIVE</p>
       <h1>Mes listes</h1>
-      <p>Créez et gérez vos listes de tâches sous forme de fichiers JSON dans Google Drive.</p>
     </header>
 
-    <p id="status" role="status">Chargement de la connexion Google…</p>
+    <p class="feedback" role="status"><svg class="icon" aria-hidden="true" hidden id="status-check"><use href="#icon-check"/></svg><span id="status">Chargement…</span></p>
     <p id="error" role="alert" hidden></p>
-    <p id="notice">Connectez-vous avec donneesdiversesdata@gmail.com. Le site utilise la connexion Google officielle et ne demande jamais votre mot de passe.</p>
     <noscript>Activez JavaScript pour utiliser cette application.</noscript>
 
-    <button id="connect" type="button" disabled>Se connecter avec Google</button>
+    <div id="sign-in">
+      <p id="sign-in-hint">Connectez-vous avec le compte propriétaire.</p>
+      <button id="connect" type="button" disabled>Se connecter avec Google</button>
+    </div>
 
     <fieldset id="actions" hidden>
       <legend class="sr-only">Gestion des listes</legend>
-      <p id="account"></p>
-      <section id="list-manager">
-        <h2>Mes listes</h2>
+      <section id="list-manager" aria-labelledby="lists-heading">
+        <h2 id="lists-heading" class="sr-only" tabindex="-1">Vos listes</h2>
         <form id="create-list">
           <label for="list-name" class="sr-only">Nom de la nouvelle liste</label>
-          <input id="list-name" placeholder="Nom de la nouvelle liste" required maxlength="200">
-          <button type="submit">Créer une liste</button>
+          <input id="list-name" placeholder="Nouvelle liste" required maxlength="200">
+          <button type="submit">Créer</button>
         </form>
-        <div class="toolbar">
-          <button id="reload-lists" type="button">Actualiser mes listes</button>
+        <div class="toolbar list-toolbar">
+          <button id="reload-lists" class="icon-button secondary" type="button" aria-label="Actualiser mes listes" title="Actualiser mes listes"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"/></svg></button>
         </div>
-        <p id="lists-empty">Aucune liste pour le moment.</p>
-        <ul id="lists"></ul>
+        <p id="lists-empty" class="empty-state">Aucune liste. Créez-en une pour commencer.</p>
+        <ul id="lists" role="list"></ul>
       </section>
       <section id="workspace" aria-labelledby="heading" hidden>
-        <h2 id="heading">Tâches</h2>
+        <div class="toolbar workspace-toolbar">
+          <button id="back-to-lists" class="secondary" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg>Mes listes</button>
+          <button id="copy-list-link" class="secondary copy-button" type="button"><svg class="icon" aria-hidden="true"><use id="copy-link-icon" href="#icon-link"/></svg><span id="copy-link-text">Copier le lien</span></button>
+        </div>
+        <h1 id="heading" tabindex="-1">Tâches</h1>
         <form id="add">
           <label for="title" class="sr-only">Nouvelle tâche</label>
           <input id="title" placeholder="Nouvelle tâche" required maxlength="200">
           <button type="submit">Ajouter</button>
         </form>
-        <p id="empty">Aucune tâche pour le moment.</p>
-        <ul id="tasks"></ul>
-        <div class="toolbar">
-          <button id="refresh" type="button">Actualiser les tâches</button>
-          <button id="copy-list-link" type="button">Copier le lien de la liste</button>
-          <button id="back-to-lists" type="button">Retour à mes listes</button>
+        <h3 id="todo-count" class="task-count">0 à faire</h3>
+        <p id="empty" class="empty-state">Aucune tâche.</p>
+        <ul id="tasks" role="list"></ul>
+        <details id="completed-group" class="completed-group" hidden>
+          <summary id="completed-summary"><svg class="icon disclosure-icon" aria-hidden="true"><use href="#icon-chevron"/></svg><span id="completed-count">Terminées (0)</span></summary>
+          <ul id="completed-tasks" role="list"></ul>
+        </details>
+        <div class="toolbar workspace-footer">
+          <button id="refresh" class="icon-button secondary" type="button" aria-label="Actualiser les tâches" title="Actualiser les tâches"><svg class="icon" aria-hidden="true"><use href="#icon-refresh"/></svg></button>
+          <a id="drive-link" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir dans Google Drive (nouvel onglet)">Ouvrir dans Drive</a>
         </div>
-        <p><a id="drive-link" target="_blank" rel="noopener noreferrer">Ouvrir le fichier JSON dans Google Drive</a></p>
       </section>
-      <button id="disconnect" type="button">Se déconnecter du site</button>
+      <button id="disconnect" class="secondary sign-out" type="button">Se déconnecter</button>
     </fieldset>
   </main>
 </body>
